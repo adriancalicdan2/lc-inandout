@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luo City Spa - Time Tracker</title>
+    
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Firebase SDK (v8 - stable version) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    
+    <style>
+        :root {
+            --primary: #2E7D32;
+            --secondary: #4CAF50;
+            --success: #28a745;
+            --danger: #dc3545;
+            --warning: #ffc107;
+            --info: #17a2b8;
+            --purple: #9c27b0;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+        
+        .login-container {
+            max-width: 400px;
+            margin: 100px auto;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .clock-card {
+            background: white;
+            border-radius: 15px;
+            padding: 2rem;
+            text-align: center;
+            margin: 2rem 0;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .clock-time {
+            font-size: 3.5rem;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+        
+        .clock-date {
+            font-size: 1.2rem;
+            color: #6c757d;
+            margin-bottom: 2rem;
+        }
+        
+        .btn-clock {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            border-radius: 10px;
+            margin: 0 10px;
+            min-width: 160px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-clock:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+        
+        .btn-clock-in {
+            background: linear-gradient(135deg, var(--success), #218838);
+            border: none;
+            color: white;
+        }
+        
+        .btn-clock-out {
+            background: linear-gradient(135deg, var(--danger), #c82333);
+            border: none;
+            color: white;
+        }
+        
+        .btn-disabled {
+            background: linear-gradient(135deg, #6c757d, #545b62);
+            color: white;
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        
+        .btn-disabled:hover {
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .status-badge {
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: 600;
+            font-size: 1rem;
+            display: inline-block;
+        }
+        
+        .status-in {
+            background: linear-gradient(135deg, var(--success), #218838);
+            color: white;
+        }
+        
+        .status-out {
+            background: linear-gradient(135deg, var(--danger), #c82333);
+            color: white;
+        }
+        
+        .status-active {
+            background: linear-gradient(135deg, var(--info), #117a8b);
+            color: white;
+        }
+        
+        .real-time-clock {
+            background: var(--primary);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 25px;
+            font-family: 'Courier New', monospace;
+            font-weight: 500;
+        }
+        
+        .employee-card {
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: white;
+            transition: all 0.3s ease;
+        }
+        
+        .employee-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+        
+        .employee-card.active {
+            border-color: var(--info);
+            background: #f0f8ff;
+        }
+        
+        .duration-bar {
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        
+        .duration-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success), var(--primary));
+            border-radius: 5px;
+            transition: width 0.5s ease;
+        }
+        
+        .welcome-card {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stats-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+        
+        .stats-card h3 {
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+        
+        .table-hover tbody tr:hover {
+            background-color: rgba(46, 125, 50, 0.05);
+        }
+        
+        .badge-role-hr {
+            background: linear-gradient(135deg, #dc3545, #c82333);
+            color: white;
+        }
+        
+        .badge-role-head {
+            background: linear-gradient(135deg, #ffc107, #e0a800);
+            color: black;
+        }
+        
+        .badge-role-employee {
+            background: linear-gradient(135deg, #17a2b8, #138496);
+            color: white;
+        }
+        
+        .badge-purple {
+            background: linear-gradient(135deg, var(--purple), #7b1fa2);
+            color: white;
+        }
+        
+        .pagination .page-item.active .page-link {
+            background-color: var(--primary);
+            border-color: var(--primary);
+        }
+        
+        .pagination .page-link {
+            color: var(--primary);
+        }
+        
+        .pagination .page-link:hover {
+            color: var(--primary);
+            background-color: rgba(46, 125, 50, 0.1);
+        }
+        
+        .btn-group .btn.active {
+            background-color: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Page -->
+    <div id="loginPage">
+        <div class="login-container">
+            <div class="card">
+                <div class="card-header text-white text-center py-4" style="background: linear-gradient(135deg, var(--primary), var(--secondary));">
+                    <div class="mb-3">
+                        <i class="fas fa-clock fa-4x"></i>
+                    </div>
+                    <h3 class="mb-2">Luo City Spa</h3>
+                    <p class="mb-0">Time Tracking System</p>
+                </div>
+                <div class="card-body p-4">
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email Address</label>
+                            <input type="email" class="form-control" id="email" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="password" required>
+                        </div>
+                        <button type="submit" class="btn w-100 text-white" style="background: linear-gradient(135deg, var(--primary), var(--secondary));">
+                            <i class="fas fa-sign-in-alt me-2"></i>Sign In
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="appPage" style="display: none;">
+        <!-- Navigation -->
+        <nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(135deg, var(--primary), var(--secondary));">
+            <div class="container">
+                <a class="navbar-brand" href="#">
+                    <i class="fas fa-clock me-2"></i>
+                    <span>Time Tracker</span>
+                </a>
+                
+                <div class="d-flex align-items-center">
+                    <div class="real-time-clock me-3" id="currentTime">00:00:00</div>
+                    <span class="navbar-text me-3" id="userWelcome">Welcome</span>
+                    <button class="btn btn-outline-light btn-sm" onclick="logout()">
+                        <i class="fas fa-sign-out-alt me-1"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container mt-4">
+            <!-- Employee View -->
+            <div id="employeeView">
+                <!-- Welcome Card -->
+                <div class="welcome-card">
+                    <h4 id="welcomeTitle">Time Tracking Dashboard</h4>
+                    <p class="mb-0" id="welcomeSubtitle">Clock in/out and track your working hours</p>
+                </div>
+
+                <!-- Status & Stats -->
+                <div class="row mb-4">
+                    <div class="col-md-6 mb-3">
+                        <div class="stats-card">
+                            <h5><i class="fas fa-user-clock me-2"></i>Current Status</h5>
+                            <div id="currentStatus" class="status-badge status-out mb-3">Clocked Out</div>
+                            <p id="statusMessage" class="text-muted">Ready to clock in</p>
+                            
+                            <div id="todayDuration" class="mt-4">
+                                <p class="mb-1">Today's Duration: <span id="durationText">0 hours</span></p>
+                                <div class="duration-bar">
+                                    <div id="durationFill" class="duration-fill" style="width: 0%"></div>
+                                </div>
+                                <small class="text-muted">9 hours target</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <div class="stats-card">
+                            <h5><i class="fas fa-chart-bar me-2"></i>Quick Stats</h5>
+                            <div class="row text-center mt-3">
+                                <div class="col-6">
+                                    <h3 id="weeklyHours" style="color: var(--primary);">0</h3>
+                                    <p class="text-muted mb-0">This Week</p>
+                                </div>
+                                <div class="col-6">
+                                    <h3 id="monthlyHours" style="color: var(--primary);">0</h3>
+                                    <p class="text-muted mb-0">This Month</p>
+                                </div>
+                            </div>
+                            
+                            <div id="yesterdayWarning" class="alert alert-warning mt-3 d-none">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                <strong>Notice:</strong> You didn't clock out yesterday!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Clock In/Out Card -->
+                <div class="clock-card">
+                    <div class="clock-time" id="liveClock">00:00:00</div>
+                    <div class="clock-date" id="currentDate">January 1, 2024</div>
+                    
+                    <div class="clock-buttons">
+                        <button class="btn btn-clock btn-clock-in" id="clockInBtn" onclick="clockIn()">
+                            <i class="fas fa-sign-in-alt me-2"></i>Clock In
+                        </button>
+                        <button class="btn btn-clock btn-clock-out" id="clockOutBtn" onclick="showClockOutConfirmation()" disabled>
+                            <i class="fas fa-sign-out-alt me-2"></i>Clock Out
+                        </button>
+                    </div>
+                    
+                    <div id="locationInfo" class="mt-3 text-muted"></div>
+                    <div id="clockMessage" class="mt-3"></div>
+                </div>
+
+                <!-- Recent Time Logs -->
+                <div class="card mt-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-history me-2"></i>Recent Time Logs</h5>
+                        <button class="btn btn-sm btn-outline-primary" onclick="loadRecentTimeLogs()">
+                            <i class="fas fa-sync"></i>
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="recentLogsContainer">
+                            <!-- Logs will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin View (HR Only) -->
+            <div id="adminView" style="display: none;">
+                <!-- Active Employees -->
+                <div class="card mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-users me-2"></i>Currently Active Employees</h5>
+                        <button class="btn btn-sm btn-primary" onclick="loadActiveEmployees()">
+                            <i class="fas fa-sync me-1"></i>Refresh
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="activeEmployeesContainer">
+                            <!-- Active employees will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Employee Management (HR Only) -->
+                <div class="card mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Employee Management</h5>
+                        <button class="btn btn-sm btn-success" onclick="showAddEmployeeModal()">
+                            <i class="fas fa-plus me-1"></i>Add Employee
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="employeesListContainer">
+                            <!-- Employees list will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- All Time Logs -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Time Logs</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Filters -->
+                        <div class="row mb-4">
+                            <div class="col-md-3 mb-2">
+                                <label class="form-label">Start Date</label>
+                                <input type="date" class="form-control" id="startDateFilter">
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <label class="form-label">End Date</label>
+                                <input type="date" class="form-control" id="endDateFilter">
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <label class="form-label">Employee</label>
+                                <input type="text" class="form-control" id="employeeFilter" placeholder="Search name or ID">
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <label class="form-label">Status</label>
+                                <select class="form-select" id="statusFilter">
+                                    <option value="">All</option>
+                                    <option value="Clocked In">Clocked In</option>
+                                    <option value="Clocked Out">Clocked Out</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-primary" onclick="loadAllTimeLogs()">
+                                        <i class="fas fa-filter me-1"></i>Apply Filters
+                                    </button>
+                                    <button class="btn btn-outline-secondary" onclick="clearTimeLogFilters()">
+                                        <i class="fas fa-times me-1"></i>Clear Filters
+                                    </button>
+                                    <button class="btn btn-success" onclick="exportTimeLogs()">
+                                        <i class="fas fa-file-excel me-1"></i>Export to Excel
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Table -->
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Employee</th>
+                                        <th>Date</th>
+                                        <th>Clock In</th>
+                                        <th>Clock Out</th>
+                                        <th>Duration</th>
+                                        <th>Status</th>
+                                        <th>Location</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="allTimeLogsTable">
+                                    <!-- Time logs will be loaded here -->
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Pagination Container (will be added dynamically) -->
+                        <div id="timeLogsPagination"></div>
+                        
+                        <!-- Count -->
+                        <div class="mt-3 text-end">
+                            <p class="text-muted mb-0" id="timeLogsCount">Loading...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Clock Out Confirmation Modal -->
+    <div class="modal fade" id="clockOutModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exclamation-triangle me-2 text-warning"></i>
+                        Clock Out Confirmation
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="undertimeWarning" class="alert alert-warning d-none">
+                        <h6><i class="fas fa-exclamation-circle me-2"></i>Undertime Notice</h6>
+                        <p>You are clocking out after only <span id="undertimeHours">0</span> hours. Normal working hours are 9 hours.</p>
+                        <p class="mb-2"><strong>Are you sure you want to clock out?</strong></p>
+                    </div>
+                    <div id="normalClockOut" class="d-none">
+                        <p>You have worked <span id="workedHours">0</span> hours today.</p>
+                        <p class="mb-2"><strong>Proceed with clock out?</strong></p>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label">Notes (Optional)</label>
+                        <textarea class="form-control" id="clockOutNotes" rows="2" placeholder="Add any notes about your shift..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-warning" onclick="confirmClockOut()">
+                        <i class="fas fa-sign-out-alt me-1"></i>Confirm Clock Out
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Employee Modal -->
+    <div class="modal fade" id="addEmployeeModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-user-plus me-2"></i>Add New Employee
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addEmployeeForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Employee ID *</label>
+                                <input type="text" class="form-control" id="newEmployeeId" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Full Name *</label>
+                                <input type="text" class="form-control" id="newEmployeeName" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email *</label>
+                                <input type="email" class="form-control" id="newEmployeeEmail" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Department *</label>
+                                <select class="form-select" id="newEmployeeDepartment" required>
+                                    <option value="">Select Department</option>
+                                    <option value="Operations">Operations</option>
+                                    <option value="Therapist">Therapist</option>
+                                    <option value="Back Office">Back Office</option>
+                                    <option value="Technical">Technical</option>
+                                    <option value="Kitchen">Kitchen</option>
+                                    <option value="Maintenance">Maintenance</option>
+                                    <option value="Security">Security</option>
+                                    <option value="Housekeeping">Housekeeping</option>
+                                    <option value="Reception">Reception</option>
+                                    <option value="Management">Management</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Position *</label>
+                                <input type="text" class="form-control" id="newEmployeePosition" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Role *</label>
+                                <select class="form-select" id="newEmployeeRole" required>
+                                    <option value="Employee">Employee</option>
+                                    <option value="Head">Head</option>
+                                    <option value="HR">HR</option>
+                                    <option value="Manager">Manager</option>
+                                    <option value="Supervisor">Supervisor</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Password *</label>
+                                <input type="password" class="form-control" id="newEmployeePassword" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Confirm Password *</label>
+                                <input type="password" class="form-control" id="newEmployeeConfirmPassword" required>
+                            </div>
+                        </div>
+                        <div id="addEmployeeError" class="alert alert-danger d-none"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" onclick="addNewEmployee()">
+                        <i class="fas fa-save me-1"></i>Save Employee
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Employee Confirmation Modal -->
+    <div class="modal fade" id="deleteEmployeeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Delete Employee
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete employee <strong id="deleteEmployeeName">[Name]</strong> (<span id="deleteEmployeeId">[ID]</span>)?</p>
+                    <p class="text-danger"><strong>Warning:</strong> This will permanently delete their account and all time logs. This action cannot be undone.</p>
+                    <div class="mt-3">
+                        <label class="form-label">Reason for deletion (optional):</label>
+                        <textarea class="form-control" id="deleteReason" rows="2" placeholder="Enter reason for deletion..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmDeleteEmployee()">
+                        <i class="fas fa-trash me-1"></i>Delete Employee
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Message Modal -->
+    <div class="modal fade" id="messageModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="messageModalTitle">Message</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="messageModalBody"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/xlsx.full.min.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
